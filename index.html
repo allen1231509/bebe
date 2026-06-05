@@ -619,15 +619,44 @@
 </div>
 
 <script>
-const START = new Date(2026, 1, 8);
+const START = new Date(2025, 1, 8);
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const TC = { plan:'ev-plan', cita:'ev-cita', especial:'ev-especial' };
 const TL = { plan:'💕', cita:'🎬', especial:'⭐' };
 
 let cur = new Date(), selKey = null;
-let db = JSON.parse(localStorage.getItem('ah_v3') || '{}');
-const save = () => localStorage.setItem('ah_v3', JSON.stringify(db));
+let db = {};
 const key = (y,m,d) => `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+
+// ── Firebase ──
+let _fsDoc = null, _setDoc = null;
+
+async function initFirebase() {
+  const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+  const { getFirestore, doc, getDoc, setDoc, onSnapshot } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const app = initializeApp({
+    apiKey: "AIzaSyBHnGFQx4Chln7poCDF4gC_T4ysroPq6Wc",
+    authDomain: "allen-helen-cal.firebaseapp.com",
+    projectId: "allen-helen-cal",
+    storageBucket: "allen-helen-cal.firebasestorage.app",
+    messagingSenderId: "338428613302",
+    appId: "1:338428613302:web:8f0b2ae500c40891c44c17"
+  });
+  const firestore = getFirestore(app);
+  _fsDoc = doc(firestore, 'calendar', 'shared');
+  _setDoc = setDoc;
+  const snap = await getDoc(_fsDoc);
+  if (snap.exists()) db = snap.data().events || {};
+  render();
+  onSnapshot(_fsDoc, snap => {
+    if (snap.exists()) { db = snap.data().events || {}; render(); }
+  });
+}
+
+async function save() {
+  if (!_fsDoc) return;
+  await _setDoc(_fsDoc, { events: db });
+}
 
 // Smooth numeric animation for counters
 function animateCount(id, to, duration = 900) {
@@ -770,27 +799,27 @@ function renderModalEvs() {
     ).join('') + '</div>';
 }
 
-function addEvent() {
+async function addEvent() {
   const text = document.getElementById('ev-input').value.trim();
   if (!text) return;
   const type = document.getElementById('ev-type').value;
   if (!db[selKey]) db[selKey] = { events: [], note: '' };
   if (!db[selKey].events) db[selKey].events = [];
   db[selKey].events.push({ text, type });
-  save(); renderModalEvs(); render();
+  await save(); renderModalEvs(); render();
   document.getElementById('ev-input').value = '';
 }
 
-function delEv(i) {
+async function delEv(i) {
   db[selKey].events.splice(i, 1);
-  save(); renderModalEvs(); render();
+  await save(); renderModalEvs(); render();
 }
 
-function saveNote() {
+async function saveNote() {
   const note = document.getElementById('note-input').value.trim();
   if (!db[selKey]) db[selKey] = { events: [], note: '' };
   db[selKey].note = note;
-  save(); render();
+  await save(); render();
   const msg = document.getElementById('saved-msg');
   msg.style.display = 'block';
   setTimeout(() => msg.style.display = 'none', 2000);
@@ -803,7 +832,7 @@ document.getElementById('ev-input').addEventListener('keydown', e => { if (e.key
 document.getElementById('modal-bg').addEventListener('click', e => { if (e.target === document.getElementById('modal-bg')) closeModal(); });
 
 initTheme();
-render();
+initFirebase();
 </script>
 </body>
 </html>
